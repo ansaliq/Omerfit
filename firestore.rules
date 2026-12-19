@@ -1,0 +1,283 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidMuscleGroup(group) {
+      return group in ['CHEST', 'BACK', 'SHOULDERS', 'BICEPS', 'TRICEPS', 'LEGS', 'ABS', 'ARMS'];
+    }
+
+    // --- Schema Validators ---
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.weeklyGoalDays is int && data.weeklyGoalDays >= 1 && data.weeklyGoalDays <= 7 &&
+        data.preferredUnit in ['kg', 'lb'] &&
+        data.defaultRestSeconds is int && data.defaultRestSeconds >= 15 && data.defaultRestSeconds <= 600 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWorkoutSession(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+        data.muscleGroups is list && data.muscleGroups.size() <= 10 &&
+        (data.muscleGroups.size() == 0 || isValidMuscleGroup(data.muscleGroups[0])) &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.totalVolumeKg is number && data.totalVolumeKg >= 0 && data.totalVolumeKg <= 1000000 &&
+        data.totalSets is int && data.totalSets >= 0 && data.totalSets <= 500 &&
+        data.exercises is list && data.exercises.size() <= 30 &&
+        (data.exercises.size() == 0 || data.exercises[0] is map) &&
+        isValidTimestamp(data.completedAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPersonalRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.exerciseId is string && isValidId(data.exerciseId) &&
+        data.exerciseName is string && data.exerciseName.size() >= 1 && data.exerciseName.size() <= 100 &&
+        isValidMuscleGroup(data.muscleGroup) &&
+        data.maxWeightKg is number && data.maxWeightKg >= 0 && data.maxWeightKg <= 2000 &&
+        data.repsAtMaxWeight is int && data.repsAtMaxWeight >= 0 && data.repsAtMaxWeight <= 500 &&
+        data.estimatedOneRepMaxKg is number && data.estimatedOneRepMaxKg >= 0 && data.estimatedOneRepMaxKg <= 3000 &&
+        (!('workoutId' in data) || (data.workoutId is string && data.workoutId.size() <= 128)) &&
+        (!('previousMaxWeightKg' in data) || (data.previousMaxWeightKg is number && data.previousMaxWeightKg >= 0 && data.previousMaxWeightKg <= 2000)) &&
+        (!('maxTotalReps' in data) || (data.maxTotalReps is int && data.maxTotalReps >= 0 && data.maxTotalReps <= 10000)) &&
+        (!('previousMaxTotalReps' in data) || (data.previousMaxTotalReps is int && data.previousMaxTotalReps >= 0 && data.previousMaxTotalReps <= 10000)) &&
+        (!('previousEstimatedOneRepMaxKg' in data) || (data.previousEstimatedOneRepMaxKg is number && data.previousEstimatedOneRepMaxKg >= 0 && data.previousEstimatedOneRepMaxKg <= 3000)) &&
+        (!('lastRecordKind' in data) || (data.lastRecordKind in ['NEW', 'WEIGHT', 'REPS', 'BOTH'])) &&
+        isValidTimestamp(data.achievedAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBodyMeasurement(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.weightKg is number && data.weightKg >= 20 && data.weightKg <= 400 &&
+        (!('bodyFatPercent' in data) || (data.bodyFatPercent is number && data.bodyFatPercent >= 1 && data.bodyFatPercent <= 70)) &&
+        (!('chestCm' in data) || (data.chestCm is number && data.chestCm >= 30 && data.chestCm <= 250)) &&
+        (!('waistCm' in data) || (data.waistCm is number && data.waistCm >= 30 && data.waistCm <= 250)) &&
+        (!('armCm' in data) || (data.armCm is number && data.armCm >= 10 && data.armCm <= 100)) &&
+        (!('thighCm' in data) || (data.thighCm is number && data.thighCm >= 20 && data.thighCm <= 150)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        isValidTimestamp(data.measuredAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCustomExercise(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        isValidMuscleGroup(data.muscleGroup) &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+        (!('equipment' in data) || (data.equipment is string && data.equipment.size() <= 60)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidHuaweiHealthState(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.connectionStatus in ['AWAITING_APPROVAL', 'DISCONNECTED', 'AUTHORIZATION_REQUIRED'] &&
+        data.syncWorkoutsEnabled is bool &&
+        data.syncActivityEnabled is bool &&
+        data.syncBodyMetricsEnabled is bool &&
+        data.syncHeartRateEnabled is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidActiveWorkoutDraft(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        (!('sessionId' in data) || isValidId(data.sessionId)) &&
+        data.title is string && data.title.size() <= 100 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.startTimeMillis is int && data.startTimeMillis > 0 && data.startTimeMillis <= 9999999999999 &&
+        data.exercises is list && data.exercises.size() <= 30 &&
+        (data.exercises.size() == 0 || data.exercises[0] is map) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User Profile (PII strictly isolated to owner) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'weeklyGoalDays', 'preferredUnit', 'defaultRestSeconds', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'weeklyGoalDays', 'preferredUnit', 'defaultRestSeconds', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'weeklyGoalDays', 'preferredUnit', 'defaultRestSeconds', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Workouts Subcollection ---
+      match /workouts/{workoutId} {
+        allow get: if isOwner(userId) && isValidId(workoutId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(workoutId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'muscleGroups', 'durationSeconds', 'totalVolumeKg', 'totalSets', 'exercises', 'completedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'notes', 'muscleGroups', 'durationSeconds', 'totalVolumeKg', 'totalSets', 'exercises', 'completedAt', 'createdAt', 'updatedAt']) &&
+                         isValidWorkoutSession(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(workoutId) &&
+                         isValidWorkoutSession(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'muscleGroups', 'durationSeconds', 'totalVolumeKg', 'totalSets', 'exercises', 'completedAt', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(workoutId);
+      }
+
+      // --- Personal Records Subcollection ---
+      match /personal_records/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         incoming().keys().hasAll(['userId', 'exerciseId', 'exerciseName', 'muscleGroup', 'maxWeightKg', 'repsAtMaxWeight', 'estimatedOneRepMaxKg', 'achievedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'exerciseId', 'exerciseName', 'muscleGroup', 'maxWeightKg', 'repsAtMaxWeight', 'estimatedOneRepMaxKg', 'workoutId', 'previousMaxWeightKg', 'maxTotalReps', 'previousMaxTotalReps', 'previousEstimatedOneRepMaxKg', 'lastRecordKind', 'achievedAt', 'createdAt', 'updatedAt']) &&
+                         incoming().exerciseId == recordId &&
+                         isValidPersonalRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(recordId) &&
+                         isValidPersonalRecord(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().exerciseId == existing().exerciseId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['exerciseName', 'muscleGroup', 'maxWeightKg', 'repsAtMaxWeight', 'estimatedOneRepMaxKg', 'workoutId', 'previousMaxWeightKg', 'maxTotalReps', 'previousMaxTotalReps', 'previousEstimatedOneRepMaxKg', 'lastRecordKind', 'achievedAt', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(recordId);
+      }
+
+      // --- Body Measurements Subcollection ---
+      match /measurements/{measurementId} {
+        allow get: if isOwner(userId) && isValidId(measurementId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(measurementId) &&
+                         incoming().keys().hasAll(['userId', 'weightKg', 'measuredAt', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'weightKg', 'bodyFatPercent', 'chestCm', 'waistCm', 'armCm', 'thighCm', 'notes', 'measuredAt', 'createdAt', 'updatedAt']) &&
+                         isValidBodyMeasurement(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(measurementId) &&
+                         isValidBodyMeasurement(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['weightKg', 'bodyFatPercent', 'chestCm', 'waistCm', 'armCm', 'thighCm', 'notes', 'measuredAt', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(measurementId);
+      }
+
+      // --- Custom Exercises Subcollection ---
+      match /custom_exercises/{exerciseId} {
+        allow get: if isOwner(userId) && isValidId(exerciseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(exerciseId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'muscleGroup', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'muscleGroup', 'description', 'equipment', 'createdAt', 'updatedAt']) &&
+                         isValidCustomExercise(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(exerciseId) &&
+                         isValidCustomExercise(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'muscleGroup', 'description', 'equipment', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(exerciseId);
+      }
+
+      // --- External Integrations Subcollection (Huawei Health preference state) ---
+      match /integrations/{integrationId} {
+        allow get: if isOwner(userId) && integrationId == 'huawei_health';
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         integrationId == 'huawei_health' &&
+                         incoming().keys().hasAll(['userId', 'connectionStatus', 'syncWorkoutsEnabled', 'syncActivityEnabled', 'syncBodyMetricsEnabled', 'syncHeartRateEnabled', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'connectionStatus', 'syncWorkoutsEnabled', 'syncActivityEnabled', 'syncBodyMetricsEnabled', 'syncHeartRateEnabled', 'createdAt', 'updatedAt']) &&
+                         isValidHuaweiHealthState(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         integrationId == 'huawei_health' &&
+                         isValidHuaweiHealthState(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['connectionStatus', 'syncWorkoutsEnabled', 'syncActivityEnabled', 'syncBodyMetricsEnabled', 'syncHeartRateEnabled', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && integrationId == 'huawei_health';
+      }
+
+      // --- Resumable Active Workout Draft Subcollection (doc id: current) ---
+      match /active_workout/{draftId} {
+        allow get: if isOwner(userId) && draftId == 'current';
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         draftId == 'current' &&
+                         incoming().keys().hasAll(['userId', 'title', 'notes', 'startTimeMillis', 'exercises', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sessionId', 'title', 'notes', 'startTimeMillis', 'exercises', 'createdAt', 'updatedAt']) &&
+                         isValidActiveWorkoutDraft(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         draftId == 'current' &&
+                         isValidActiveWorkoutDraft(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['sessionId', 'title', 'notes', 'startTimeMillis', 'exercises', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && draftId == 'current';
+      }
+    }
+  }
+}

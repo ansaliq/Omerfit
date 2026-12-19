@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Gym Tracker</string>
+    <string name="nav_dashboard">Panel</string>
+    <string name="nav_workout">Antrenman</string>
+    <string name="nav_exercises">Egzersizler</string>
+    <string name="nav_muscle_map">Kas Haritası</string>
+    <string name="nav_progress">Gelişim</string>
+    <string name="nav_profile">Profil</string>
+    <string name="auth_google_sign_in">Google ile Giriş Yap</string>
+    <string name="auth_tagline">Güç, Disiplin, Ölçülebilir Gelişim.</string>
+    <string name="cd_app_logo">Gym Tracker logosu</string>
+    <string name="cd_start_workout">Yeni antrenman başlat</string>
+    <string name="cd_back">Geri</string>
+    <string name="cd_add">Ekle</string>
+    <string name="cd_delete">Sil</string>
+    <string name="cd_edit">Düzenle</string>
+</resources>

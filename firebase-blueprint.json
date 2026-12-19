@@ -1,0 +1,385 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and workout preferences for Gym Tracker.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name (1..80 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Optional private user email address."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional profile photo URL."
+        },
+        "weeklyGoalDays": {
+          "type": "integer",
+          "description": "Target workout days per week (1..7)."
+        },
+        "preferredUnit": {
+          "type": "string",
+          "enum": ["kg", "lb"],
+          "description": "Preferred weight unit."
+        },
+        "defaultRestSeconds": {
+          "type": "integer",
+          "description": "Default rest timer duration in seconds (15..600)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "weeklyGoalDays", "preferredUnit", "defaultRestSeconds", "createdAt", "updatedAt"]
+    },
+    "WorkoutSession": {
+      "title": "WorkoutSession",
+      "description": "Completed workout session containing exercises and sets.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Workout session title (1..100 chars)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional workout notes (<= 500 chars)."
+        },
+        "muscleGroups": {
+          "type": "array",
+          "description": "Bounded list of muscle group enum keys (<= 10 items)."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Total workout duration in seconds (0..86400)."
+        },
+        "totalVolumeKg": {
+          "type": "number",
+          "description": "Total lifted volume in kg (0..1000000)."
+        },
+        "totalSets": {
+          "type": "integer",
+          "description": "Total completed sets (0..500)."
+        },
+        "exercises": {
+          "type": "array",
+          "description": "Bounded list of logged exercise maps with sets (<= 30 items)."
+        },
+        "completedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "muscleGroups", "durationSeconds", "totalVolumeKg", "totalSets", "exercises", "completedAt", "createdAt", "updatedAt"]
+    },
+    "PersonalRecord": {
+      "title": "PersonalRecord",
+      "description": "Best recorded performance per exercise for a user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "exerciseId": {
+          "type": "string",
+          "description": "Identifier matching the exercise key."
+        },
+        "exerciseName": {
+          "type": "string",
+          "description": "Display name of the exercise."
+        },
+        "muscleGroup": {
+          "type": "string",
+          "enum": ["CHEST", "BACK", "SHOULDERS", "BICEPS", "TRICEPS", "LEGS", "ABS", "ARMS"]
+        },
+        "maxWeightKg": {
+          "type": "number",
+          "description": "Heaviest weight lifted in kg."
+        },
+        "repsAtMaxWeight": {
+          "type": "integer",
+          "description": "Repetitions performed at max weight."
+        },
+        "estimatedOneRepMaxKg": {
+          "type": "number",
+          "description": "Epley estimated 1RM in kg."
+        },
+        "workoutId": {
+          "type": "string",
+          "description": "Optional workout document ID where the record was set."
+        },
+        "previousMaxWeightKg": {
+          "type": "number",
+          "description": "Optional previous highest weight lifted in kg."
+        },
+        "maxTotalReps": {
+          "type": "integer",
+          "description": "Optional highest total completed reps in a single session."
+        },
+        "previousMaxTotalReps": {
+          "type": "integer",
+          "description": "Optional previous highest total completed reps in a single session."
+        },
+        "previousEstimatedOneRepMaxKg": {
+          "type": "number",
+          "description": "Optional previous Epley estimated 1RM in kg."
+        },
+        "lastRecordKind": {
+          "type": "string",
+          "enum": ["NEW", "WEIGHT", "REPS", "BOTH"],
+          "description": "Optional indicator of which record category was broken most recently."
+        },
+        "achievedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "exerciseId", "exerciseName", "muscleGroup", "maxWeightKg", "repsAtMaxWeight", "estimatedOneRepMaxKg", "achievedAt", "createdAt", "updatedAt"]
+    },
+    "BodyMeasurement": {
+      "title": "BodyMeasurement",
+      "description": "Body weight and anthropometric measurement log entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Body weight in kg (20..400)."
+        },
+        "bodyFatPercent": {
+          "type": "number",
+          "description": "Optional body fat percentage (1..70)."
+        },
+        "chestCm": {
+          "type": "number",
+          "description": "Optional chest circumference in cm (30..250)."
+        },
+        "waistCm": {
+          "type": "number",
+          "description": "Optional waist circumference in cm (30..250)."
+        },
+        "armCm": {
+          "type": "number",
+          "description": "Optional arm circumference in cm (10..100)."
+        },
+        "thighCm": {
+          "type": "number",
+          "description": "Optional thigh circumference in cm (20..150)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional notes (<= 300 chars)."
+        },
+        "measuredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "weightKg", "measuredAt", "createdAt", "updatedAt"]
+    },
+    "CustomExercise": {
+      "title": "CustomExercise",
+      "description": "User-created exercise added to the personal exercise library.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "name": {
+          "type": "string",
+          "description": "Exercise name (1..80 chars)."
+        },
+        "muscleGroup": {
+          "type": "string",
+          "enum": ["CHEST", "BACK", "SHOULDERS", "BICEPS", "TRICEPS", "LEGS", "ABS", "ARMS"]
+        },
+        "description": {
+          "type": "string",
+          "description": "Optional exercise instructions (<= 500 chars)."
+        },
+        "equipment": {
+          "type": "string",
+          "description": "Optional equipment name (<= 60 chars)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "muscleGroup", "createdAt", "updatedAt"]
+    },
+    "HuaweiHealthState": {
+      "title": "HuaweiHealthState",
+      "description": "User authorization preference state for Huawei Health Kit integration module (no simulated sync state).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "connectionStatus": {
+          "type": "string",
+          "enum": ["AWAITING_APPROVAL", "DISCONNECTED", "AUTHORIZATION_REQUIRED"]
+        },
+        "syncWorkoutsEnabled": {
+          "type": "boolean"
+        },
+        "syncActivityEnabled": {
+          "type": "boolean"
+        },
+        "syncBodyMetricsEnabled": {
+          "type": "boolean"
+        },
+        "syncHeartRateEnabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "connectionStatus", "syncWorkoutsEnabled", "syncActivityEnabled", "syncBodyMetricsEnabled", "syncHeartRateEnabled", "createdAt", "updatedAt"]
+    },
+    "ActiveWorkoutDraft": {
+      "title": "ActiveWorkoutDraft",
+      "description": "Unfinished active workout session draft persisted for auto-save and cross-restart resume.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID."
+        },
+        "sessionId": {
+          "type": "string",
+          "description": "Optional idempotent workout session ID used as the completed workout document ID to prevent duplicates."
+        },
+        "title": {
+          "type": "string",
+          "description": "Active workout title (0..100 chars)."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional active workout notes (0..500 chars)."
+        },
+        "startTimeMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds when the workout started so elapsed duration persists."
+        },
+        "exercises": {
+          "type": "array",
+          "description": "Bounded list of active exercise drafts with sets (<= 30 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "title", "notes", "startTimeMillis", "exercises", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences document."
+    },
+    "/users/{userId}/workouts/{workoutId}": {
+      "schema": { "$ref": "#/entities/WorkoutSession" },
+      "description": "User-isolated workout session records."
+    },
+    "/users/{userId}/personal_records/{recordId}": {
+      "schema": { "$ref": "#/entities/PersonalRecord" },
+      "description": "User-isolated personal records keyed by exerciseId."
+    },
+    "/users/{userId}/measurements/{measurementId}": {
+      "schema": { "$ref": "#/entities/BodyMeasurement" },
+      "description": "User-isolated body measurement logs."
+    },
+    "/users/{userId}/custom_exercises/{exerciseId}": {
+      "schema": { "$ref": "#/entities/CustomExercise" },
+      "description": "User-created custom exercises."
+    },
+    "/users/{userId}/integrations/{integrationId}": {
+      "schema": { "$ref": "#/entities/HuaweiHealthState" },
+      "description": "External integration permission preferences (e.g., huawei_health)."
+    },
+    "/users/{userId}/active_workout/{draftId}": {
+      "schema": { "$ref": "#/entities/ActiveWorkoutDraft" },
+      "description": "User-isolated resumable unfinished workout draft (doc id: current)."
+    }
+  }
+}

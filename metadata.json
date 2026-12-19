@@ -1,0 +1,6 @@
+{
+  "name": "Gym Tracker",
+  "description": "Kişisel antrenman takibi, egzersiz kütüphanesi, gelişim grafikleri ve Huawei Health entegrasyon altyapısı sunan koyu temalı fitness uygulaması.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

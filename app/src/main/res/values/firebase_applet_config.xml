@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <resources>
     <string name="firestore_database_id" translatable="false">ai-studio-android-gymtrack-f751c151-54c9-4dab-b336-e950b1695e89</string>
+    <string name="recaptcha_site_key" translatable="false">6LfCvEwuAAAAACaSh0g5vWe3GLgI-urg31YlG6LU</string>
 </resources>

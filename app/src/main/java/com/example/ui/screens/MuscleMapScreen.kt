@@ -109,6 +109,7 @@ fun MuscleMapScreen(
     workoutsState: UiState<List<WorkoutSession>>,
     preferredUnit: String,
     onStartWorkout: () -> Unit,
+    onOpenMuscleFrequency: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var selectedFilter by remember { mutableStateOf(MuscleTimeFilter.DAYS_7) }
@@ -292,6 +293,64 @@ fun MuscleMapScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // Quick link to Kas Sıklığı module
+            item {
+                Surface(
+                    onClick = onOpenMuscleFrequency,
+                    color = GymSurfaceLow,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, GymRed.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .testTag("muscle_map_open_frequency_button")
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(GymRedContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Speed,
+                                contentDescription = "Kas Sıklığı",
+                                tint = GymRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Kas Sıklığı Analizi",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = GymTextPrimary,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Çalışma günleri, doğrudan/ikincil set ayrımı ve toparlanma uyarıları",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = GymTextSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Filled.CalendarToday,
+                            contentDescription = "Kas Sıklığı ekranını aç",
+                            tint = GymRed,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
             }

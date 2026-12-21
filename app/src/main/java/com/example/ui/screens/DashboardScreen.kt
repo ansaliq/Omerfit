@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -101,6 +102,9 @@ fun DashboardScreen(
     onDeleteWorkout: (String) -> Unit,
     recentPersonalRecords: List<PersonalRecord> = emptyList(),
     onSeeRecords: () -> Unit = {},
+    onOpenSmartAnalysis: () -> Unit = {},
+    onOpenSmartProgram: () -> Unit = {},
+    onOpenMuscleFrequency: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val profile = (profileState as? UiState.Success)?.data
@@ -236,6 +240,162 @@ fun DashboardScreen(
                         accentColor = GymWarning,
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+
+            // Akıllı Analiz (AI Coach) compact entry card
+            item {
+                GymCard(
+                    onClick = onOpenSmartAnalysis,
+                    contentPadding = PaddingValues(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_smart_analysis_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(GymRed.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.AutoAwesome,
+                                contentDescription = "Akıllı Analiz",
+                                tint = GymRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Akıllı Analiz",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "AI koç yorumları, trendler ve ihmal edilen kas raporu",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Akıllı Analiz ekranını aç",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Akıllı Program Oluşturucu compact entry card
+            item {
+                GymCard(
+                    onClick = onOpenSmartProgram,
+                    contentPadding = PaddingValues(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_smart_program_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(GymRed.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.FitnessCenter,
+                                contentDescription = "Akıllı Program Oluşturucu",
+                                tint = GymRed,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Akıllı Program Oluşturucu",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "AI destekli haftalık program, takvim ve progresyon",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Akıllı Program Oluşturucu ekranını aç",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // Kas Grubu Çalışma Sıklığı compact entry card
+            item {
+                GymCard(
+                    onClick = onOpenMuscleFrequency,
+                    contentPadding = PaddingValues(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("dashboard_muscle_frequency_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(GymWarning.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.CalendarToday,
+                                contentDescription = "Kas Sıklığı",
+                                tint = GymWarning,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Kas Sıklığı",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "15 kas grubu frekansı, dinlenme aralığı ve akıllı uyarılar",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Kas Sıklığı ekranını aç",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
 

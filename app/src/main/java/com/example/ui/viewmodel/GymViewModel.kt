@@ -7,11 +7,20 @@ import androidx.lifecycle.viewModelScope
 import com.example.core.GymFormatters
 import com.example.core.UiState
 import com.example.core.mapFirestoreErrorToTurkish
+import com.example.data.analysis.AiCoachService
+import com.example.data.analysis.AppAssistantAiService
+import com.example.data.analysis.AppKnowledgeRegistry
+import com.example.data.analysis.MealPhotoAiService
+import com.example.data.analysis.NutritionAiService
+import com.example.data.analysis.SmartProgramAiService
 import com.example.data.model.ActiveExerciseDraft
 import com.example.data.model.ActiveSetDraft
 import com.example.data.model.ActiveWorkoutDraft
+import com.example.data.model.AssistantContextSnapshot
 import com.example.data.model.BodyMeasurement
 import com.example.data.model.CustomExercise
+import com.example.data.model.CustomPlanDay
+import com.example.data.model.CustomWorkoutProgram
 import com.example.data.model.DraftSyncState
 import com.example.data.model.ExerciseCatalog
 import com.example.data.model.ExerciseCatalogItem
@@ -20,15 +29,25 @@ import com.example.data.model.ExerciseSet
 import com.example.data.model.MuscleGroup
 import com.example.data.model.NewRecordAchievement
 import com.example.data.model.PersonalRecord
+import com.example.data.model.ProgramDay
+import com.example.data.model.SmartProgram
 import com.example.data.model.UserProfile
 import com.example.data.model.WorkoutSession
 import com.example.data.model.WorkoutTemplate
+import com.example.data.repository.AchievementRepository
+import com.example.data.repository.AiMealRepository
+import com.example.data.repository.AiReportRepository
+import com.example.data.repository.AssistantRepository
+import com.example.data.repository.CustomProgramRepository
 import com.example.data.repository.GymRepository
+import com.example.data.repository.NutritionRepository
+import com.example.data.repository.SmartProgramRepository
 import com.example.integrations.huaweihealth.HuaweiHealthDataScope
 import com.example.integrations.huaweihealth.HuaweiHealthRepository
 import com.example.integrations.huaweihealth.HuaweiHealthState
 import com.example.integrations.huaweihealth.HuaweiSdkDiagnostics
 import com.example.integrations.huaweihealth.HuaweiSyncResult
+import com.example.voice.VoiceAssistantController
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -86,7 +105,21 @@ data class DashboardSummary(
 class GymViewModel(
     private val gymRepository: GymRepository,
     private val huaweiRepository: HuaweiHealthRepository,
-    private val currentUserId: String
+    private val aiReportRepository: AiReportRepository,
+    private val smartProgramRepository: SmartProgramRepository,
+    private val readinessRepository: com.example.data.repository.ReadinessRepository,
+    private val nutritionRepository: NutritionRepository,
+    private val aiMealRepository: AiMealRepository,
+    private val achievementRepository: AchievementRepository,
+    private val customProgramRepository: CustomProgramRepository,
+    private val assistantRepository: AssistantRepository,
+    val voiceAssistant: VoiceAssistantController,
+    private val currentUserId: String,
+    private val aiCoachService: AiCoachService = AiCoachService(),
+    private val smartProgramAiService: SmartProgramAiService = SmartProgramAiService(),
+    private val nutritionAiService: NutritionAiService = NutritionAiService(),
+    private val mealPhotoAiService: MealPhotoAiService = MealPhotoAiService(),
+    private val assistantAiService: AppAssistantAiService = AppAssistantAiService()
 ) : ViewModel() {
 
     private val _events = MutableSharedFlow<String>(extraBufferCapacity = 8)
@@ -202,8 +235,13 @@ class GymViewModel(
                             equipment = ce.equipment.ifBlank { "Özel Ekipman" },
                             targetMuscles = MuscleGroup.fromKey(ce.muscleGroup).descriptionTr,
                             description = ce.description.ifBlank { "Kullanıcı tarafından eklenen özel egzersiz." },
-                            formTips = "Set boyunca kontrollü tempo ve doğru nefes ritmi uygulayın.",
-                            custom = true
+                            formTips = ce.notes.ifBlank { "Set boyunca kontrollü tempo ve doğru nefes ritmi uygulayın." },
+                            custom = true,
+                            secondaryMuscleGroups = ce.secondaryMuscleGroups.map { MuscleGroup.fromKey(it) },
+                            defaultSets = ce.defaultSets.toInt().coerceIn(1, 20),
+                            targetReps = ce.targetReps.ifBlank { "8-12" },
+                            restSeconds = ce.restSeconds.toInt().coerceIn(10, 600),
+                            notes = ce.notes
                         )
                     }
                 } else emptyList()
@@ -232,6 +270,126 @@ class GymViewModel(
         profileState
             .map { ((it as? UiState.Success)?.data?.defaultRestSeconds ?: 90L).toInt().coerceIn(15, 600) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), 90)
+
+    val aiAnalysis: AiAnalysisController = AiAnalysisController(
+        scope = viewModelScope,
+        currentUserId = currentUserId,
+        reportRepository = aiReportRepository,
+        aiCoachService = aiCoachService,
+        workoutsState = workoutsState,
+        currentUnit = currentUnit
+    )
+
+    val smartProgram: SmartProgramController = SmartProgramController(
+        scope = viewModelScope,
+        programRepository = smartProgramRepository,
+        gymRepository = gymRepository,
+        aiService = smartProgramAiService,
+        userId = currentUserId,
+        workoutsFlow = workoutsState,
+        analyticsFlow = aiAnalysis.analyticsSnapshot,
+        exercisesFlow = allExercises,
+        preferredUnitFlow = currentUnit,
+        emitEvent = { msg -> _events.tryEmit(msg) }
+    )
+
+    val recovery: RecoveryController = RecoveryController(
+        scope = viewModelScope,
+        readinessRepository = readinessRepository,
+        userId = currentUserId,
+        workoutsFlow = workoutsState,
+        emitEvent = { msg -> _events.tryEmit(msg) }
+    )
+
+    val nutrition: NutritionController = NutritionController(
+        scope = viewModelScope,
+        repository = nutritionRepository,
+        aiService = nutritionAiService,
+        userId = currentUserId,
+        workoutsFlow = workoutsState,
+        recoveryFlow = recovery.snapshot,
+        emitEvent = { msg -> _events.tryEmit(msg) }
+    )
+
+    val aiMeal: AiMealController = AiMealController(
+        scope = viewModelScope,
+        repository = aiMealRepository,
+        aiService = mealPhotoAiService,
+        userId = currentUserId,
+        selectedDateKeyProvider = { nutrition.selectedDateKey.value },
+        currentEntriesProvider = { (nutrition.entriesForDateState.value as? UiState.Success)?.data.orEmpty() },
+        currentSummaryProvider = {
+            val dk = nutrition.selectedDateKey.value
+            nutrition.dailySummaries.value.firstOrNull { it.dateKey == dk }
+        },
+        emitEvent = { msg -> _events.tryEmit(msg) }
+    )
+
+    val achievements: AchievementController = AchievementController(
+        scope = viewModelScope,
+        repository = achievementRepository,
+        userId = currentUserId,
+        workoutsFlow = workoutsState,
+        recordsFlow = recordsState,
+        profileFlow = profileState
+    )
+
+    val customPrograms: CustomProgramController = CustomProgramController(
+        scope = viewModelScope,
+        repository = customProgramRepository,
+        gymRepository = gymRepository,
+        userId = currentUserId,
+        emitEvent = { msg -> _events.tryEmit(msg) }
+    )
+
+    val assistant: AppAssistantController = AppAssistantController(
+        scope = viewModelScope,
+        repository = assistantRepository,
+        aiService = assistantAiService,
+        userId = currentUserId,
+        buildContextSnapshot = { route, shareStats ->
+            val dash = dashboardSummary.value
+            val active = _activeWorkout.value
+            val profile = (profileState.value as? UiState.Success)?.data
+            val programs = (customPrograms.programsState.value as? UiState.Success)?.data.orEmpty()
+            val records = (recordsState.value as? UiState.Success)?.data.orEmpty()
+            val customEx = (customExercisesState.value as? UiState.Success)?.data.orEmpty()
+            val badgeEval = achievements.evaluation.value
+            val nutSnap = nutrition.snapshot.value
+            AssistantContextSnapshot(
+                currentRoute = route,
+                currentScreenTitle = AppKnowledgeRegistry.screenTitle(route),
+                shareStatsEnabled = shareStats,
+                hasActiveWorkout = active != null,
+                activeWorkoutTitle = active?.title.orEmpty(),
+                totalWorkouts = if (shareStats) dash.totalWorkouts else 0,
+                weeklyWorkouts = if (shareStats) dash.weeklyWorkoutCount else 0,
+                weeklyVolumeKg = if (shareStats) dash.weeklyVolumeKg else 0.0,
+                totalVolumeKg = if (shareStats) dash.totalVolumeKg else 0.0,
+                personalRecordCount = if (shareStats) records.size else 0,
+                customProgramCount = if (shareStats) programs.size else 0,
+                activeCustomProgramName = if (shareStats) programs.firstOrNull { it.isActive }?.name.orEmpty() else "",
+                customExerciseCount = if (shareStats) customEx.size else 0,
+                unlockedBadgeCount = if (shareStats) badgeEval.unlockedCount else 0,
+                totalBadgeCount = if (shareStats) badgeEval.totalCount else 0,
+                preferredUnit = profile?.preferredUnit ?: "kg",
+                weeklyGoalDays = (profile?.weeklyGoalDays ?: 4L).toInt().coerceIn(1, 7),
+                defaultRestSeconds = (profile?.defaultRestSeconds ?: 90L).toInt().coerceIn(15, 600),
+                todayCaloriesKcal = if (shareStats) nutSnap?.totalKcal ?: 0.0 else 0.0,
+                targetCaloriesKcal = if (shareStats) (nutSnap?.targetKcal ?: 2200L).toInt() else 0,
+                todayWaterMl = if (shareStats) (nutSnap?.waterMl ?: 0L).toInt() else 0
+            )
+        },
+        onApplyPreferences = { weeklyGoal, unit, restSec ->
+            val currentProfile = (profileState.value as? UiState.Success)?.data
+            val displayName = currentProfile?.displayName?.ifBlank { "Sporcu" } ?: "Sporcu"
+            val nextGoal = weeklyGoal ?: (currentProfile?.weeklyGoalDays ?: 4L).toInt().coerceIn(1, 7)
+            val nextUnit = unit ?: currentProfile?.preferredUnit ?: "kg"
+            val nextRest = restSec ?: (currentProfile?.defaultRestSeconds ?: 90L).toInt().coerceIn(15, 600)
+            updateProfilePreferences(displayName, nextGoal, nextUnit, nextRest)
+        },
+        emitEvent = { msg -> _events.tryEmit(msg) }
+    )
 
     val activeWorkoutPreviewCount: StateFlow<Int> =
         combine(activeWorkout, elapsedSeconds) { draft, _ -> draft?.exercises?.size ?: 0 }
@@ -444,11 +602,123 @@ class GymViewModel(
         )
         startElapsedTimer(now)
         scheduleDraftAutoSave(immediate = true)
+        draftExercises.firstOrNull()?.let { first ->
+            voiceAssistant.onExerciseStarted(first.localId, first.exerciseName, first.sets.size)
+        }
     }
 
     fun startFromTemplate(template: WorkoutTemplate) {
         val items = template.exerciseIds.mapNotNull { ExerciseCatalog.findById(it) }
         startWorkoutWithExercises(template.title, items)
+    }
+
+    fun startWorkoutFromProgramDay(program: SmartProgram, day: ProgramDay) {
+        val now = System.currentTimeMillis()
+        val draftExercises = day.exercises.map { ex ->
+            val setCount = ex.sets.toInt().coerceIn(1, 10)
+            val repNum = Regex("\\d+").find(ex.repRange)?.value ?: "10"
+            val restSec = ex.restSeconds.toInt().coerceIn(15, 600)
+            val previousWeight = getLatestSetsForExercise(ex.exerciseId)
+                .maxOfOrNull { it.weightKg }
+                ?.takeIf { it > 0.0 }
+            val startWeight = ex.suggestedWeightKg?.takeIf { it > 0.0 } ?: previousWeight ?: 0.0
+            val sets = List(setCount) { idx ->
+                ActiveSetDraft(
+                    localId = UUID.randomUUID().toString(),
+                    setNumber = idx + 1,
+                    weightText = formatDraftWeight(startWeight),
+                    repsText = repNum,
+                    completed = false,
+                    restSeconds = restSec
+                )
+            }
+            ActiveExerciseDraft(
+                localId = UUID.randomUUID().toString(),
+                exerciseId = ex.exerciseId.ifBlank { ex.exerciseName.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_').take(48) },
+                exerciseName = ex.exerciseName,
+                muscleGroup = MuscleGroup.fromKey(ex.muscleGroup),
+                sets = sets
+            )
+        }
+        val title = "${program.name}: ${day.title}".take(100)
+        _activeWorkout.value = ActiveWorkoutDraft(
+            title = title,
+            notes = "Akıllı Program üzerinden başlatıldı",
+            startTimeMillis = now,
+            exercises = draftExercises,
+            sessionId = GymRepository.generateSessionId()
+        )
+        startElapsedTimer(now)
+        scheduleDraftAutoSave(immediate = true)
+        draftExercises.firstOrNull()?.let { first ->
+            voiceAssistant.onExerciseStarted(first.localId, first.exerciseName, first.sets.size)
+        }
+    }
+
+    fun startWorkoutFromCustomProgramDay(program: CustomWorkoutProgram, day: CustomPlanDay) {
+        val now = System.currentTimeMillis()
+        val draftExercises = day.exercises.map { ex ->
+            val setCount = ex.sets.toInt().coerceIn(1, 20)
+            val repNum = Regex("\\d+").find(ex.targetReps)?.value ?: "10"
+            val restSec = ex.restSeconds.toInt().coerceIn(10, 600)
+            val previousSets = getLatestSetsForExercise(ex.exerciseId)
+            val sets = List(setCount) { idx ->
+                val prev = previousSets.getOrNull(idx) ?: previousSets.lastOrNull()
+                val startWeight = prev?.weightKg?.takeIf { it > 0.0 } ?: 0.0
+                ActiveSetDraft(
+                    localId = UUID.randomUUID().toString(),
+                    setNumber = idx + 1,
+                    weightText = formatDraftWeight(startWeight),
+                    repsText = repNum,
+                    completed = false,
+                    restSeconds = restSec
+                )
+            }
+            val safeExerciseId = ex.exerciseId.ifBlank {
+                ex.exerciseName.lowercase(java.util.Locale.ROOT)
+                    .replace(Regex("[^a-z0-9]+"), "_")
+                    .trim('_')
+                    .take(48)
+                    .ifBlank { "custom_${UUID.randomUUID().toString().take(8)}" }
+            }
+            ActiveExerciseDraft(
+                localId = UUID.randomUUID().toString(),
+                exerciseId = safeExerciseId,
+                exerciseName = ex.exerciseName,
+                muscleGroup = MuscleGroup.fromKey(ex.muscleGroup),
+                sets = sets
+            )
+        }
+        val supersetSummary = day.exercises
+            .filter { it.supersetGroup.isNotBlank() }
+            .groupBy { it.supersetGroup }
+            .entries
+            .sortedBy { it.key }
+            .joinToString(" | ") { (group, items) ->
+                "Süperset $group: ${items.joinToString(" + ") { it.exerciseName }}"
+            }
+        val notesParts = buildList {
+            add("Özel Program: ${program.name}")
+            if (supersetSummary.isNotBlank()) add(supersetSummary)
+        }
+        val dayLabel = day.title.ifBlank {
+            com.example.data.model.CustomProgramHelpers.weekDayLabelsFullTr[
+                day.dayIndex.toInt().coerceIn(0, 6)
+            ]
+        }
+        val title = "${program.name}: $dayLabel".take(100)
+        _activeWorkout.value = ActiveWorkoutDraft(
+            title = title,
+            notes = notesParts.joinToString("\n").take(500),
+            startTimeMillis = now,
+            exercises = draftExercises,
+            sessionId = GymRepository.generateSessionId()
+        )
+        startElapsedTimer(now)
+        scheduleDraftAutoSave(immediate = true)
+        draftExercises.firstOrNull()?.let { first ->
+            voiceAssistant.onExerciseStarted(first.localId, first.exerciseName, first.sets.size)
+        }
     }
 
     private fun buildActiveExerciseDraft(item: ExerciseCatalogItem, defaultRest: Int): ActiveExerciseDraft {
@@ -552,12 +822,18 @@ class GymViewModel(
             startWorkoutWithExercises(title, items)
             return
         }
+        val wasEmpty = _activeWorkout.value?.exercises.isNullOrEmpty()
         val defaultRest = defaultRestSeconds.value
         val newDrafts = items.map { buildActiveExerciseDraft(it, defaultRest) }
         _activeWorkout.update { draft ->
             draft?.copy(exercises = draft.exercises + newDrafts)
         }
         scheduleDraftAutoSave(immediate = true)
+        if (wasEmpty) {
+            newDrafts.firstOrNull()?.let { first ->
+                voiceAssistant.onExerciseStarted(first.localId, first.exerciseName, first.sets.size)
+            }
+        }
     }
 
     fun applyPreviousWeightsToExercise(exerciseLocalId: String) {
@@ -626,32 +902,65 @@ class GymViewModel(
         restSeconds: Int? = null
     ) {
         var autoStartRest: Pair<Int, String>? = null
+        var voiceSetEvent: VoiceSetCompletionEvent? = null
         _activeWorkout.update { draft ->
-            draft?.copy(
-                exercises = draft.exercises.map { ex ->
-                    if (ex.localId == exerciseLocalId) {
-                        ex.copy(
-                            sets = ex.sets.map { s ->
-                                if (s.localId == setLocalId) {
-                                    val nextCompleted = completed ?: s.completed
-                                    if (completed == true && !s.completed) {
-                                        autoStartRest = (restSeconds ?: s.restSeconds) to ex.exerciseName
-                                    }
-                                    s.copy(
-                                        weightText = weightText?.take(7) ?: s.weightText,
-                                        repsText = repsText?.filter { it.isDigit() }?.take(3) ?: s.repsText,
-                                        completed = nextCompleted,
-                                        restSeconds = restSeconds?.coerceIn(10, 600) ?: s.restSeconds
-                                    )
-                                } else s
-                            }
-                        )
-                    } else ex
+            val currentDraft = draft ?: return@update null
+            val updatedExercises = currentDraft.exercises.map { ex ->
+                if (ex.localId == exerciseLocalId) {
+                    ex.copy(
+                        sets = ex.sets.map { s ->
+                            if (s.localId == setLocalId) {
+                                val nextCompleted = completed ?: s.completed
+                                val nextRepsStr = repsText?.filter { it.isDigit() }?.take(3) ?: s.repsText
+                                if (completed == true && !s.completed) {
+                                    autoStartRest = (restSeconds ?: s.restSeconds) to ex.exerciseName
+                                }
+                                s.copy(
+                                    weightText = weightText?.take(7) ?: s.weightText,
+                                    repsText = nextRepsStr,
+                                    completed = nextCompleted,
+                                    restSeconds = restSeconds?.coerceIn(10, 600) ?: s.restSeconds
+                                )
+                            } else s
+                        }
+                    )
+                } else ex
+            }
+            if (autoStartRest != null) {
+                val exNow = updatedExercises.firstOrNull { it.localId == exerciseLocalId }
+                if (exNow != null) {
+                    val completedCount = exNow.sets.count { it.completed }
+                    val remainingCount = (exNow.sets.size - completedCount).coerceAtLeast(0)
+                    val completedSet = exNow.sets.firstOrNull { it.localId == setLocalId }
+                    val nextEx = if (remainingCount == 0) {
+                        updatedExercises.firstOrNull { it.localId != exerciseLocalId && it.sets.any { s -> !s.completed } }
+                    } else null
+                    voiceSetEvent = VoiceSetCompletionEvent(
+                        exerciseLocalId = exNow.localId,
+                        exerciseName = exNow.exerciseName,
+                        completedSets = completedCount,
+                        remainingSets = remainingCount,
+                        repsCompleted = completedSet?.repsText?.toIntOrNull()?.takeIf { it > 0 },
+                        nextExerciseId = nextEx?.localId,
+                        nextExerciseName = nextEx?.exerciseName
+                    )
                 }
-            )
+            }
+            currentDraft.copy(exercises = updatedExercises)
         }
         val saveImmediately = completed != null || restSeconds != null
         scheduleDraftAutoSave(immediate = saveImmediately)
+        voiceSetEvent?.let { ev ->
+            voiceAssistant.onSetCompleted(
+                exerciseLocalId = ev.exerciseLocalId,
+                exerciseName = ev.exerciseName,
+                completedSets = ev.completedSets,
+                remainingSets = ev.remainingSets,
+                repsCompleted = ev.repsCompleted,
+                nextExerciseId = ev.nextExerciseId,
+                nextExerciseName = ev.nextExerciseName
+            )
+        }
         autoStartRest?.let { (seconds, name) -> startRestTimer(seconds, name) }
     }
 
@@ -675,6 +984,7 @@ class GymViewModel(
         draftSaveJob?.cancel()
         elapsedJob?.cancel()
         restJob?.cancel()
+        voiceAssistant.stop()
         _activeWorkout.value = null
         _draftSyncState.value = DraftSyncState.IDLE
         _elapsedSeconds.value = 0L
@@ -698,6 +1008,11 @@ class GymViewModel(
                 .onSuccess { result ->
                     elapsedJob?.cancel()
                     restJob?.cancel()
+                    val savedExercisesCount = draft.exercises.count { ex -> ex.sets.any { it.completed } }
+                    val savedCompletedSets = draft.exercises.sumOf { ex -> ex.sets.count { it.completed } }
+                    if (!result.alreadySaved && savedCompletedSets > 0) {
+                        voiceAssistant.onWorkoutCompleted(savedExercisesCount, savedCompletedSets)
+                    }
                     _activeWorkout.value = null
                     _draftSyncState.value = DraftSyncState.IDLE
                     _elapsedSeconds.value = 0L
@@ -737,13 +1052,21 @@ class GymViewModel(
             remainingSeconds = safe,
             label = label
         )
+        voiceAssistant.onRestStarted(safe, label)
         restJob = viewModelScope.launch {
             var remaining = safe
             while (remaining > 0) {
                 delay(1000L)
                 remaining--
                 _restTimer.update { it.copy(remainingSeconds = remaining, running = remaining > 0) }
+                if (remaining > 0) {
+                    voiceAssistant.onRestCountdownTick(safe, remaining, label)
+                }
             }
+            val nextEx = _activeWorkout.value?.exercises
+                ?.firstOrNull { ex -> ex.sets.any { !it.completed } }
+                ?.exerciseName
+            voiceAssistant.onRestFinished(nextEx)
             _restCompletedTick.tryEmit(Unit)
             _events.tryEmit("Dinlenme süresi tamamlandı!")
         }
@@ -887,6 +1210,41 @@ class GymViewModel(
         }
     }
 
+    fun updateTrainingProfile(
+        age: Int?,
+        heightCm: Double?,
+        weightKg: Double?,
+        experienceLevel: String,
+        availableDaysPerWeek: Int,
+        workoutDurationMinutes: Int,
+        trainingGoals: List<String>,
+        availableEquipment: List<String>,
+        injuriesNotes: String,
+        onSuccess: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            _isSaving.value = true
+            gymRepository.updateTrainingProfile(
+                userId = currentUserId,
+                age = age,
+                heightCm = heightCm,
+                weightKg = weightKg,
+                experienceLevel = experienceLevel,
+                availableDaysPerWeek = availableDaysPerWeek,
+                workoutDurationMinutes = workoutDurationMinutes,
+                trainingGoals = trainingGoals,
+                availableEquipment = availableEquipment,
+                injuriesNotes = injuriesNotes
+            ).onSuccess {
+                _events.tryEmit("Antrenman profiliniz güncellendi.")
+                onSuccess()
+            }.onFailure {
+                _events.tryEmit(mapFirestoreErrorToTurkish(it))
+            }
+            _isSaving.value = false
+        }
+    }
+
     // --- Huawei Health Module Actions (No Fake Sync) ---
 
     fun refreshHuaweiDiagnostics(context: Context) {
@@ -941,6 +1299,16 @@ class GymViewModel(
         restJob?.cancel()
         draftSaveJob?.cancel()
     }
+
+    private data class VoiceSetCompletionEvent(
+        val exerciseLocalId: String,
+        val exerciseName: String,
+        val completedSets: Int,
+        val remainingSets: Int,
+        val repsCompleted: Int?,
+        val nextExerciseId: String?,
+        val nextExerciseName: String?
+    )
 
     private companion object {
         const val TAG = "GymViewModel"

@@ -17,6 +17,15 @@ data class UserProfile(
     val weeklyGoalDays: Long = 4L,
     val preferredUnit: String = "kg",
     val defaultRestSeconds: Long = 90L,
+    val age: Long? = null,
+    val heightCm: Double? = null,
+    val weightKg: Double? = null,
+    val experienceLevel: String = "",
+    val availableDaysPerWeek: Long? = null,
+    val workoutDurationMinutes: Long? = null,
+    val trainingGoals: List<String> = emptyList(),
+    val availableEquipment: List<String> = emptyList(),
+    val injuriesNotes: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -103,8 +112,13 @@ data class CustomExercise(
     val userId: String = "",
     val name: String = "",
     val muscleGroup: String = MuscleGroup.CHEST.name,
+    val secondaryMuscleGroups: List<String> = emptyList(),
     val description: String = "",
     val equipment: String = "",
+    val defaultSets: Long = 3L,
+    val targetReps: String = "8-12",
+    val restSeconds: Long = 90L,
+    val notes: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -117,7 +131,12 @@ data class ExerciseCatalogItem(
     val targetMuscles: String,
     val description: String,
     val formTips: String,
-    val custom: Boolean = false
+    val custom: Boolean = false,
+    val secondaryMuscleGroups: List<MuscleGroup> = emptyList(),
+    val defaultSets: Int = 3,
+    val targetReps: String = "8-12",
+    val restSeconds: Int = 90,
+    val notes: String = ""
 )
 
 data class WorkoutTemplate(

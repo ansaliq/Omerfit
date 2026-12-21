@@ -23,7 +23,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -96,6 +98,7 @@ fun ProgressScreen(
     onDeleteWorkout: (String) -> Unit,
     onAddMeasurement: (Double, Double?, Double?, Double?, Double?, Double?, String) -> Unit,
     onDeleteMeasurement: (String) -> Unit,
+    onOpenSmartAnalysis: () -> Unit = {},
     initialTab: Int = 0,
     initialTabToken: Int = 0,
     modifier: Modifier = Modifier
@@ -176,6 +179,64 @@ fun ProgressScreen(
 
             when (selectedTab) {
                 0 -> {
+                    // Akıllı Analiz quick entry card
+                    item {
+                        Surface(
+                            onClick = onOpenSmartAnalysis,
+                            color = GymSurfaceHigh,
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("progress_open_smart_analysis_card")
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Surface(
+                                    color = GymRed.copy(alpha = 0.16f),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.size(44.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.AutoAwesome,
+                                            contentDescription = "Akıllı Analiz",
+                                            tint = GymRed,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = "Akıllı Analiz",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        text = "AI Koç ile performans, kas dengesi ve raporları değerlendir",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Filled.ChevronRight,
+                                    contentDescription = "Akıllı Analiz ekranını aç",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     // Total Training Overview Strip
                     item {
                         val avgDurationSec = if (summary.totalWorkouts > 0) {

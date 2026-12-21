@@ -18,33 +18,50 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Assessment
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LibraryBooks
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Restaurant
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -99,14 +116,36 @@ import com.example.R
 import com.example.auth.AuthScreen
 import com.example.auth.signOutFromGymTracker
 import com.example.core.GymFormatters
+import com.example.data.model.MuscleGroup
 import com.example.data.model.NewRecordAchievement
+import com.example.data.repository.AchievementRepository
+import com.example.data.repository.AiMealRepository
+import com.example.data.repository.AiReportRepository
+import com.example.data.repository.AssistantRepository
+import com.example.data.repository.CustomProgramRepository
 import com.example.data.repository.GymRepository
+import com.example.data.repository.NutritionRepository
+import com.example.data.repository.ReadinessRepository
+import com.example.data.repository.SmartProgramRepository
 import com.example.integrations.huaweihealth.HuaweiHealthRepository
+import com.example.ui.components.BadgeUnlockCelebrationOverlay
+import com.example.ui.components.CustomExerciseBuilderDialog
+import com.example.ui.screens.AchievementsScreen
+import com.example.ui.screens.AiMealAnalysisScreen
+import com.example.ui.screens.AppAssistantScreen
+import com.example.ui.screens.CustomProgramEditorScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.ExercisesScreen
+import com.example.ui.screens.MuscleFrequencyScreen
 import com.example.ui.screens.MuscleMapScreen
+import com.example.ui.screens.MyProgramsScreen
+import com.example.ui.screens.NutritionScreen
+import com.example.ui.screens.PerformanceComparisonScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ProgressScreen
+import com.example.ui.screens.RecoveryScreen
+import com.example.ui.screens.SmartAnalysisScreen
+import com.example.ui.screens.SmartProgramScreen
 import com.example.ui.screens.WorkoutCreationScreen
 import com.example.ui.screens.WorkoutScreen
 import com.example.ui.theme.GymBlack
@@ -117,6 +156,7 @@ import com.example.ui.theme.GymSurfaceLow
 import com.example.ui.theme.GymWarning
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.viewmodel.GymViewModel
+import com.example.voice.VoiceAssistantController
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -129,6 +169,17 @@ const val ROUTE_EXERCISES = "exercises"
 const val ROUTE_MUSCLE_MAP = "muscle_map"
 const val ROUTE_PROGRESS = "progress"
 const val ROUTE_PROFILE = "profile"
+const val ROUTE_AI_ANALYSIS = "ai_analysis"
+const val ROUTE_SMART_PROGRAM = "smart_program"
+const val ROUTE_MUSCLE_FREQUENCY = "muscle_frequency"
+const val ROUTE_PERFORMANCE_COMPARISON = "performance_comparison"
+const val ROUTE_RECOVERY = "recovery"
+const val ROUTE_NUTRITION = "nutrition"
+const val ROUTE_AI_MEAL_ANALYSIS = "ai_meal_analysis"
+const val ROUTE_ACHIEVEMENTS = "achievements"
+const val ROUTE_MY_PROGRAMS = "my_programs"
+const val ROUTE_CUSTOM_PROGRAM_EDITOR = "custom_program_editor"
+const val ROUTE_AI_ASSISTANT = "ai_assistant"
 
 private data class NavDestination(
     val route: String,
@@ -141,9 +192,15 @@ private data class NavDestination(
 private val gymDestinations = listOf(
     NavDestination(ROUTE_DASHBOARD, R.string.nav_dashboard, Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
     NavDestination(ROUTE_WORKOUT, R.string.nav_workout, Icons.Filled.FitnessCenter, Icons.Outlined.FitnessCenter, "nav_workout"),
+    NavDestination(ROUTE_MY_PROGRAMS, R.string.nav_my_programs, Icons.Filled.DateRange, Icons.Outlined.DateRange, "nav_my_programs"),
     NavDestination(ROUTE_EXERCISES, R.string.nav_exercises, Icons.Filled.LibraryBooks, Icons.Outlined.LibraryBooks, "nav_exercises"),
     NavDestination(ROUTE_MUSCLE_MAP, R.string.nav_muscle_map, Icons.Filled.AccessibilityNew, Icons.Outlined.AccessibilityNew, "nav_muscle_map"),
+    NavDestination(ROUTE_AI_ANALYSIS, R.string.nav_ai_analysis, Icons.Filled.AutoAwesome, Icons.Outlined.AutoAwesome, "nav_ai_analysis"),
+    NavDestination(ROUTE_PERFORMANCE_COMPARISON, R.string.nav_performance, Icons.AutoMirrored.Filled.TrendingUp, Icons.AutoMirrored.Outlined.TrendingUp, "nav_performance"),
+    NavDestination(ROUTE_RECOVERY, R.string.nav_recovery, Icons.Filled.Bedtime, Icons.Outlined.Bedtime, "nav_recovery"),
+    NavDestination(ROUTE_NUTRITION, R.string.nav_nutrition, Icons.Filled.Restaurant, Icons.Outlined.Restaurant, "nav_nutrition"),
     NavDestination(ROUTE_PROGRESS, R.string.nav_progress, Icons.Filled.Assessment, Icons.Outlined.Assessment, "nav_progress"),
+    NavDestination(ROUTE_AI_ASSISTANT, R.string.nav_ai_assistant, Icons.Filled.SmartToy, Icons.Outlined.SmartToy, "nav_ai_assistant"),
     NavDestination(ROUTE_PROFILE, R.string.nav_profile, Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
 )
 
@@ -191,6 +248,15 @@ private fun AuthenticatedGymShell(
                 GymViewModel(
                     gymRepository = GymRepository(db),
                     huaweiRepository = HuaweiHealthRepository(db),
+                    aiReportRepository = AiReportRepository(db),
+                    smartProgramRepository = SmartProgramRepository(db),
+                    readinessRepository = ReadinessRepository(db),
+                    nutritionRepository = NutritionRepository(db),
+                    aiMealRepository = AiMealRepository(db),
+                    achievementRepository = AchievementRepository(db),
+                    customProgramRepository = CustomProgramRepository(db),
+                    assistantRepository = AssistantRepository(db),
+                    voiceAssistant = VoiceAssistantController(app),
                     currentUserId = currentUserId
                 )
             }
@@ -216,11 +282,61 @@ private fun AuthenticatedGymShell(
     val huaweiSyncMessage by viewModel.huaweiSyncMessage.collectAsStateWithLifecycle()
     val recentPersonalRecords by viewModel.recentPersonalRecords.collectAsStateWithLifecycle()
     val latestAchievements by viewModel.latestAchievements.collectAsStateWithLifecycle()
+    val aiSnapshot by viewModel.aiAnalysis.analyticsSnapshot.collectAsStateWithLifecycle()
+    val aiReportType by viewModel.aiAnalysis.selectedReportType.collectAsStateWithLifecycle()
+    val aiReportState by viewModel.aiAnalysis.activeReportState.collectAsStateWithLifecycle()
+    val smartProgramsState by viewModel.smartProgram.programsState.collectAsStateWithLifecycle()
+    val selectedSmartProgram by viewModel.smartProgram.selectedProgram.collectAsStateWithLifecycle()
+    val programGenerationState by viewModel.smartProgram.generationState.collectAsStateWithLifecycle()
+    val progressionSuggestions by viewModel.smartProgram.progressionSuggestions.collectAsStateWithLifecycle()
+    val programCoachMessages by viewModel.smartProgram.activeCoachMessages.collectAsStateWithLifecycle()
+    val isProgramCoachLoading by viewModel.smartProgram.isCoachLoading.collectAsStateWithLifecycle()
+    val readinessLogsState by viewModel.recovery.readinessLogsState.collectAsStateWithLifecycle()
+    val recoverySnapshot by viewModel.recovery.snapshot.collectAsStateWithLifecycle()
+    val isRecoverySaving by viewModel.recovery.isSaving.collectAsStateWithLifecycle()
+    val huaweiSleepNotice by viewModel.recovery.huaweiSleepNotice.collectAsStateWithLifecycle()
+    val nutritionDateKey by viewModel.nutrition.selectedDateKey.collectAsStateWithLifecycle()
+    val nutritionEntriesState by viewModel.nutrition.entriesForDateState.collectAsStateWithLifecycle()
+    val nutritionRecentEntries by viewModel.nutrition.recentEntries.collectAsStateWithLifecycle()
+    val nutritionDailySummaries by viewModel.nutrition.dailySummaries.collectAsStateWithLifecycle()
+    val nutritionFoods by viewModel.nutrition.allFoods.collectAsStateWithLifecycle()
+    val nutritionCustomFoods by viewModel.nutrition.customFoods.collectAsStateWithLifecycle()
+    val nutritionSavedMeals by viewModel.nutrition.savedMeals.collectAsStateWithLifecycle()
+    val nutritionPreferences by viewModel.nutrition.preferences.collectAsStateWithLifecycle()
+    val nutritionSnapshot by viewModel.nutrition.snapshot.collectAsStateWithLifecycle()
+    val nutritionCoachMessages by viewModel.nutrition.coachMessages.collectAsStateWithLifecycle()
+    val isNutritionCoachLoading by viewModel.nutrition.isCoachLoading.collectAsStateWithLifecycle()
+    val aiMealUiState by viewModel.aiMeal.uiState.collectAsStateWithLifecycle()
+    val aiMealPreviewBitmap by viewModel.aiMeal.previewBitmap.collectAsStateWithLifecycle()
+    val isAiMealSaving by viewModel.aiMeal.isSaving.collectAsStateWithLifecycle()
+    val aiMealKeepPhoto by viewModel.aiMeal.keepPhotoLocally.collectAsStateWithLifecycle()
+    val aiMealHistory by viewModel.aiMeal.history.collectAsStateWithLifecycle()
+    val badgeEvaluation by viewModel.achievements.evaluation.collectAsStateWithLifecycle()
+    val pendingBadgeCelebrations by viewModel.achievements.pendingCelebration.collectAsStateWithLifecycle()
+    val voiceSettings by viewModel.voiceAssistant.settings.collectAsStateWithLifecycle()
+    val voiceStatus by viewModel.voiceAssistant.status.collectAsStateWithLifecycle()
+    val customProgramsState by viewModel.customPrograms.programsState.collectAsStateWithLifecycle()
+    val customProgramIsSaving by viewModel.customPrograms.isSaving.collectAsStateWithLifecycle()
+    val customEditorProgram by viewModel.customPrograms.editorProgram.collectAsStateWithLifecycle()
+    val customEditorDayIndex by viewModel.customPrograms.selectedEditorDayIndex.collectAsStateWithLifecycle()
+    val assistantConversationsState by viewModel.assistant.conversationsState.collectAsStateWithLifecycle()
+    val assistantMessagesState by viewModel.assistant.messagesState.collectAsStateWithLifecycle()
+    val assistantActiveConvId by viewModel.assistant.activeConversationId.collectAsStateWithLifecycle()
+    val assistantContextRoute by viewModel.assistant.lastContextRoute.collectAsStateWithLifecycle()
+    val assistantShareStats by viewModel.assistant.shareStatsEnabled.collectAsStateWithLifecycle()
+    val assistantVoiceLang by viewModel.assistant.voiceLanguageTag.collectAsStateWithLifecycle()
+    val assistantIsSending by viewModel.assistant.isSending.collectAsStateWithLifecycle()
+    val assistantError by viewModel.assistant.errorMessage.collectAsStateWithLifecycle()
+    var assistantExercisePrefill by remember { mutableStateOf<org.json.JSONObject?>(null) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: ROUTE_DASHBOARD
+
+    LaunchedEffect(currentRoute) {
+        viewModel.assistant.updateContextRoute(currentRoute)
+    }
     var progressInitialTab by remember { mutableIntStateOf(0) }
     var progressTabToken by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -269,7 +385,8 @@ private fun AuthenticatedGymShell(
             contentWindowInsets = WindowInsets.statusBars,
             snackbarHost = { SnackbarHost(snackbarHostState) },
             bottomBar = {
-                if (!useRail && currentRoute != ROUTE_WORKOUT_CREATE) {
+                val showChrome = currentRoute != ROUTE_WORKOUT_CREATE && currentRoute != ROUTE_SMART_PROGRAM && currentRoute != ROUTE_MUSCLE_FREQUENCY && currentRoute != ROUTE_AI_MEAL_ANALYSIS && currentRoute != ROUTE_ACHIEVEMENTS && currentRoute != ROUTE_CUSTOM_PROGRAM_EDITOR
+                if (!useRail && showChrome) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         AnimatedVisibility(visible = activeWorkout != null && currentRoute != ROUTE_WORKOUT) {
                             ActiveWorkoutMiniBanner(
@@ -279,42 +396,66 @@ private fun AuthenticatedGymShell(
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                             )
                         }
-                        NavigationBar(
-                            containerColor = GymSurfaceLow,
-                            windowInsets = WindowInsets.navigationBars
+                        Surface(
+                            color = GymSurfaceLow,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
-                            gymDestinations.forEach { dest ->
-                                val selected = currentRoute == dest.route
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { navigateTo(dest.route) },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes)
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = stringResource(dest.labelRes),
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 9.sp,
-                                                letterSpacing = (-0.25).sp
-                                            ),
-                                            maxLines = 1,
-                                            softWrap = false,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = Color.White,
-                                        selectedTextColor = GymRed,
-                                        indicatorColor = GymRed,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    ),
-                                    modifier = Modifier.testTag(dest.testTag)
+                            Column {
+                                HorizontalDivider(
+                                    color = Color.White.copy(alpha = 0.08f),
+                                    thickness = 0.75.dp
                                 )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .windowInsetsPadding(WindowInsets.navigationBars)
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    gymDestinations.forEach { dest ->
+                                        val selected = currentRoute == dest.route
+                                        Column(
+                                            modifier = Modifier
+                                                .widthIn(min = 66.dp)
+                                                .heightIn(min = 54.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { navigateTo(dest.route) }
+                                                .padding(horizontal = 6.dp, vertical = 4.dp)
+                                                .testTag(dest.testTag),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(14.dp))
+                                                    .background(if (selected) GymRed else Color.Transparent)
+                                                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                                    contentDescription = stringResource(dest.labelRes),
+                                                    tint = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = stringResource(dest.labelRes),
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontSize = 10.sp,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                                ),
+                                                color = if (selected) GymRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -326,12 +467,14 @@ private fun AuthenticatedGymShell(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (useRail && currentRoute != ROUTE_WORKOUT_CREATE) {
+                val showChrome = currentRoute != ROUTE_WORKOUT_CREATE && currentRoute != ROUTE_SMART_PROGRAM && currentRoute != ROUTE_MUSCLE_FREQUENCY && currentRoute != ROUTE_AI_MEAL_ANALYSIS && currentRoute != ROUTE_ACHIEVEMENTS && currentRoute != ROUTE_CUSTOM_PROGRAM_EDITOR
+                if (useRail && showChrome) {
                     NavigationRail(
                         containerColor = GymSurfaceLow,
                         modifier = Modifier
                             .fillMaxHeight()
                             .windowInsetsPadding(WindowInsets.safeDrawing)
+                            .verticalScroll(rememberScrollState())
                     ) {
                         Spacer(modifier = Modifier.weight(1f))
                         gymDestinations.forEach { dest ->
@@ -345,7 +488,7 @@ private fun AuthenticatedGymShell(
                                         contentDescription = stringResource(dest.labelRes)
                                     )
                                 },
-                                label = { Text(stringResource(dest.labelRes)) },
+                                label = { Text(stringResource(dest.labelRes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 colors = NavigationRailItemDefaults.colors(
                                     selectedIconColor = Color.White,
                                     selectedTextColor = GymRed,
@@ -395,6 +538,19 @@ private fun AuthenticatedGymShell(
                             },
                             recentPersonalRecords = recentPersonalRecords,
                             onSeeExercises = { navigateTo(ROUTE_EXERCISES) },
+                            onOpenSmartAnalysis = {
+                                navigateTo(ROUTE_AI_ANALYSIS)
+                            },
+                            onOpenSmartProgram = {
+                                navController.navigate(ROUTE_SMART_PROGRAM) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenMuscleFrequency = {
+                                navController.navigate(ROUTE_MUSCLE_FREQUENCY) {
+                                    launchSingleTop = true
+                                }
+                            },
                             onDeleteWorkout = viewModel::deleteWorkout
                         )
                     }
@@ -450,7 +606,23 @@ private fun AuthenticatedGymShell(
                                     navigateTo(ROUTE_DASHBOARD)
                                 }
                             },
-                            onDiscardWorkout = viewModel::discardActiveWorkout
+                            onDiscardWorkout = viewModel::discardActiveWorkout,
+                            voiceSettings = voiceSettings,
+                            voiceStatus = voiceStatus,
+                            onVoiceStart = {
+                                val nextEx = activeWorkout?.exercises?.firstOrNull { ex -> ex.sets.any { !it.completed } }
+                                    ?: activeWorkout?.exercises?.firstOrNull()
+                                viewModel.voiceAssistant.start(
+                                    currentExerciseName = nextEx?.exerciseName.orEmpty(),
+                                    currentExerciseSets = nextEx?.sets?.size ?: 0
+                                )
+                            },
+                            onVoicePause = viewModel.voiceAssistant::pause,
+                            onVoiceResume = viewModel.voiceAssistant::resume,
+                            onVoiceStop = viewModel.voiceAssistant::stop,
+                            onVoiceToggleSilent = viewModel.voiceAssistant::toggleSilentMode,
+                            onVoiceUpdateSettings = viewModel.voiceAssistant::updateSettings,
+                            onVoicePreview = viewModel.voiceAssistant::previewVoice
                         )
                     }
 
@@ -483,6 +655,11 @@ private fun AuthenticatedGymShell(
                                         launchSingleTop = true
                                     }
                                 }
+                            },
+                            onOpenMuscleFrequency = {
+                                navController.navigate(ROUTE_MUSCLE_FREQUENCY) {
+                                    launchSingleTop = true
+                                }
                             }
                         )
                     }
@@ -500,8 +677,40 @@ private fun AuthenticatedGymShell(
                                 viewModel.addMeasurement(w, bf, chest, waist, arm, thigh, notes)
                             },
                             onDeleteMeasurement = viewModel::deleteMeasurement,
+                            onOpenSmartAnalysis = {
+                                navigateTo(ROUTE_AI_ANALYSIS)
+                            },
                             initialTab = progressInitialTab,
                             initialTabToken = progressTabToken
+                        )
+                    }
+
+                    composable(ROUTE_AI_ANALYSIS) {
+                        SmartAnalysisScreen(
+                            workoutsState = workoutsState,
+                            snapshot = aiSnapshot,
+                            selectedReportType = aiReportType,
+                            activeReportState = aiReportState,
+                            preferredUnit = preferredUnit,
+                            personalRecords = (recordsState as? com.example.core.UiState.Success)?.data ?: emptyList(),
+                            showBackButton = false,
+                            onSelectReportType = viewModel.aiAnalysis::selectReportType,
+                            onGenerateReport = viewModel.aiAnalysis::generateReport,
+                            onOpenMuscleMap = { navigateTo(ROUTE_MUSCLE_MAP) },
+                            onOpenMuscleFrequency = {
+                                navController.navigate(ROUTE_MUSCLE_FREQUENCY) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onStartWorkout = {
+                                if (activeWorkout != null) {
+                                    navigateTo(ROUTE_WORKOUT)
+                                } else {
+                                    navController.navigate(ROUTE_WORKOUT_CREATE) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
                         )
                     }
 
@@ -516,6 +725,48 @@ private fun AuthenticatedGymShell(
                             onUpdatePreferences = { name, goal, unit, rest ->
                                 viewModel.updateProfilePreferences(name, goal, unit, rest)
                             },
+                            onUpdateTrainingProfile = { age, heightCm, weightKg, exp, days, duration, goals, equipment, injuries ->
+                                viewModel.updateTrainingProfile(
+                                    age = age,
+                                    heightCm = heightCm,
+                                    weightKg = weightKg,
+                                    experienceLevel = exp,
+                                    availableDaysPerWeek = days,
+                                    workoutDurationMinutes = duration,
+                                    trainingGoals = goals,
+                                    availableEquipment = equipment,
+                                    injuriesNotes = injuries
+                                )
+                            },
+                            onOpenSmartProgram = {
+                                navController.navigate(ROUTE_SMART_PROGRAM) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            nutritionPreferences = nutritionPreferences,
+                            onSaveNutritionPreferences = viewModel.nutrition::savePreferences,
+                            onOpenNutrition = { navigateTo(ROUTE_NUTRITION) },
+                            badgeEvaluation = badgeEvaluation,
+                            onOpenAchievements = {
+                                navController.navigate(ROUTE_ACHIEVEMENTS) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            voiceSettings = voiceSettings,
+                            voiceStatus = voiceStatus,
+                            onVoiceUpdateSettings = viewModel.voiceAssistant::updateSettings,
+                            onVoiceStart = {
+                                val nextEx = activeWorkout?.exercises?.firstOrNull { ex -> ex.sets.any { !it.completed } }
+                                    ?: activeWorkout?.exercises?.firstOrNull()
+                                viewModel.voiceAssistant.start(
+                                    currentExerciseName = nextEx?.exerciseName.orEmpty(),
+                                    currentExerciseSets = nextEx?.sets?.size ?: 0
+                                )
+                            },
+                            onVoicePause = viewModel.voiceAssistant::pause,
+                            onVoiceResume = viewModel.voiceAssistant::resume,
+                            onVoiceStop = viewModel.voiceAssistant::stop,
+                            onVoicePreview = viewModel.voiceAssistant::previewVoice,
                             onRefreshHuaweiDiagnostics = { viewModel.refreshHuaweiDiagnostics(context) },
                             onToggleHuaweiScope = viewModel::toggleHuaweiScope,
                             onRequestHuaweiAuth = viewModel::attemptHuaweiAuthorization,
@@ -526,12 +777,327 @@ private fun AuthenticatedGymShell(
                             }
                         )
                     }
+
+                    composable(ROUTE_SMART_PROGRAM) {
+                        SmartProgramScreen(
+                            userId = currentUserId,
+                            profile = (profileState as? com.example.core.UiState.Success)?.data,
+                            preferredUnit = preferredUnit,
+                            programsState = smartProgramsState,
+                            selectedProgram = selectedSmartProgram,
+                            generationState = programGenerationState,
+                            progressionSuggestions = progressionSuggestions,
+                            coachMessages = programCoachMessages,
+                            isCoachLoading = isProgramCoachLoading,
+                            onBack = { navController.popBackStack() },
+                            onSelectProgram = viewModel.smartProgram::selectProgram,
+                            onGenerateProgram = viewModel.smartProgram::generatePersonalizedProgram,
+                            onClearGenerationState = viewModel.smartProgram::clearGenerationState,
+                            onToggleDayCompleted = viewModel.smartProgram::toggleDayCompleted,
+                            onRescheduleDay = viewModel.smartProgram::rescheduleDay,
+                            onSwapExercise = viewModel.smartProgram::swapExerciseWithAlternative,
+                            onUpdateExercise = viewModel.smartProgram::updateProgramExercise,
+                            onRenameProgram = viewModel.smartProgram::renameProgram,
+                            onToggleStatus = viewModel.smartProgram::toggleProgramStatus,
+                            onDuplicateProgram = viewModel.smartProgram::duplicateProgram,
+                            onDeleteProgram = viewModel.smartProgram::deleteProgram,
+                            onApproveProgression = viewModel.smartProgram::approveProgression,
+                            onDismissSuggestion = viewModel.smartProgram::dismissSuggestion,
+                            onAskCoach = viewModel.smartProgram::askCoach,
+                            onStartProgramDayWorkout = { program, day ->
+                                viewModel.startWorkoutFromProgramDay(program, day)
+                                navigateTo(ROUTE_WORKOUT)
+                            },
+                            onOpenMuscleMap = { navigateTo(ROUTE_MUSCLE_MAP) },
+                            onOpenSmartAnalysis = { navigateTo(ROUTE_AI_ANALYSIS) }
+                        )
+                    }
+
+                    composable(ROUTE_MUSCLE_FREQUENCY) {
+                        MuscleFrequencyScreen(
+                            workoutsState = workoutsState,
+                            preferredUnit = preferredUnit,
+                            onBack = { navController.popBackStack() },
+                            onOpenMuscleMap = { navigateTo(ROUTE_MUSCLE_MAP) },
+                            onOpenSmartAnalysis = { navigateTo(ROUTE_AI_ANALYSIS) },
+                            onStartWorkout = {
+                                if (activeWorkout != null) {
+                                    navigateTo(ROUTE_WORKOUT)
+                                } else {
+                                    navController.navigate(ROUTE_WORKOUT_CREATE) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_PERFORMANCE_COMPARISON) {
+                        PerformanceComparisonScreen(
+                            workoutsState = workoutsState,
+                            preferredUnit = preferredUnit,
+                            onStartWorkout = {
+                                if (activeWorkout != null) {
+                                    navigateTo(ROUTE_WORKOUT)
+                                } else {
+                                    navController.navigate(ROUTE_WORKOUT_CREATE) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_RECOVERY) {
+                        RecoveryScreen(
+                            workoutsState = workoutsState,
+                            readinessLogsState = readinessLogsState,
+                            snapshot = recoverySnapshot,
+                            isSaving = isRecoverySaving,
+                            huaweiSleepNotice = huaweiSleepNotice,
+                            preferredUnit = preferredUnit,
+                            onSaveReadiness = viewModel.recovery::saveReadinessEntry,
+                            onDeleteReadiness = viewModel.recovery::deleteReadinessEntry,
+                            onAttemptHuaweiSleepSync = viewModel.recovery::attemptHuaweiSleepSync,
+                            onDismissHuaweiNotice = viewModel.recovery::dismissHuaweiSleepNotice,
+                            onOpenMuscleFrequency = {
+                                navController.navigate(ROUTE_MUSCLE_FREQUENCY) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onOpenMuscleMap = { navigateTo(ROUTE_MUSCLE_MAP) },
+                            onOpenSmartAnalysis = { navigateTo(ROUTE_AI_ANALYSIS) }
+                        )
+                    }
+
+                    composable(ROUTE_NUTRITION) {
+                        NutritionScreen(
+                            selectedDateKey = nutritionDateKey,
+                            entriesState = nutritionEntriesState,
+                            recentEntries = nutritionRecentEntries,
+                            dailySummaries = nutritionDailySummaries,
+                            foods = nutritionFoods,
+                            customFoods = nutritionCustomFoods,
+                            savedMeals = nutritionSavedMeals,
+                            preferences = nutritionPreferences,
+                            snapshot = nutritionSnapshot,
+                            coachMessages = nutritionCoachMessages,
+                            isCoachLoading = isNutritionCoachLoading,
+                            onShiftDate = viewModel.nutrition::shiftDate,
+                            onAddFoodEntry = viewModel.nutrition::addFoodEntry,
+                            onUpdateFoodEntry = viewModel.nutrition::updateFoodEntry,
+                            onDeleteFoodEntry = viewModel.nutrition::deleteFoodEntry,
+                            onDuplicateMeal = viewModel.nutrition::duplicatePreviousMeal,
+                            onAddWater = viewModel.nutrition::addWater,
+                            onRemoveWaterLog = viewModel.nutrition::removeWaterLog,
+                            onAddCustomFood = viewModel.nutrition::addCustomFood,
+                            onDeleteCustomFood = viewModel.nutrition::deleteCustomFood,
+                            onSaveMealTemplate = viewModel.nutrition::saveMealTemplate,
+                            onApplySavedMeal = viewModel.nutrition::applySavedMeal,
+                            onDeleteSavedMeal = viewModel.nutrition::deleteSavedMeal,
+                            onSavePreferences = viewModel.nutrition::savePreferences,
+                            onAskCoach = viewModel.nutrition::askNutritionCoach,
+                            onClearCoach = viewModel.nutrition::clearCoachHistory,
+                            onOpenRecovery = { navigateTo(ROUTE_RECOVERY) },
+                            onOpenAiMealAnalysis = {
+                                navController.navigate(ROUTE_AI_MEAL_ANALYSIS) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_AI_MEAL_ANALYSIS) {
+                        AiMealAnalysisScreen(
+                            uiState = aiMealUiState,
+                            previewBitmap = aiMealPreviewBitmap,
+                            isSaving = isAiMealSaving,
+                            keepPhotoLocally = aiMealKeepPhoto,
+                            history = aiMealHistory,
+                            selectedDateKey = nutritionDateKey,
+                            onBack = { navController.popBackStack() },
+                            onSetKeepPhotoLocally = viewModel.aiMeal::setKeepPhotoLocally,
+                            onPhotoSelected = { uri -> viewModel.aiMeal.selectPhotoUri(context, uri) },
+                            onAnalyzePhoto = viewModel.aiMeal::analyzeCurrentPhoto,
+                            onUpdateDraftTitle = viewModel.aiMeal::updateDraftTitle,
+                            onUpdateDraftItem = viewModel.aiMeal::updateDraftItem,
+                            onAddManualItem = viewModel.aiMeal::addManualItemToDraft,
+                            onRemoveDraftItem = viewModel.aiMeal::removeDraftItem,
+                            onResetAnalysis = viewModel.aiMeal::startFreshAnalysis,
+                            onSaveConfirmedMeal = { cat ->
+                                viewModel.aiMeal.saveConfirmedMeal(context, cat) {
+                                    navController.popBackStack()
+                                }
+                            },
+                            onReuseHistoryMeal = viewModel.aiMeal::reuseHistoryMeal,
+                            onDeleteHistoryRecord = { rec -> viewModel.aiMeal.deleteHistoryRecord(context, rec) }
+                        )
+                    }
+
+                    composable(ROUTE_ACHIEVEMENTS) {
+                        AchievementsScreen(
+                            evaluation = badgeEvaluation,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(ROUTE_MY_PROGRAMS) {
+                        MyProgramsScreen(
+                            programsState = customProgramsState,
+                            isSaving = customProgramIsSaving,
+                            onCreateProgram = {
+                                viewModel.customPrograms.openNewProgramEditor()
+                                navController.navigate(ROUTE_CUSTOM_PROGRAM_EDITOR) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onEditProgram = { program ->
+                                viewModel.customPrograms.openEditProgramEditor(program)
+                                navController.navigate(ROUTE_CUSTOM_PROGRAM_EDITOR) {
+                                    launchSingleTop = true
+                                }
+                            },
+                            onStartDayWorkout = { program, day ->
+                                viewModel.startWorkoutFromCustomProgramDay(program, day)
+                                navigateTo(ROUTE_WORKOUT)
+                            },
+                            onSetActive = viewModel.customPrograms::setActive,
+                            onDuplicate = viewModel.customPrograms::duplicate,
+                            onSetArchived = viewModel.customPrograms::setArchived,
+                            onDelete = viewModel.customPrograms::delete,
+                            onCreateCustomExercise = { name, primary, secondary, equipment, description, sets, targetReps, restSeconds, notes ->
+                                viewModel.customPrograms.createAndOptionallyAddCustomExercise(
+                                    name = name,
+                                    muscleGroup = primary,
+                                    secondaryMuscleGroups = secondary,
+                                    equipment = equipment,
+                                    description = description,
+                                    defaultSets = sets,
+                                    targetReps = targetReps,
+                                    restSeconds = restSeconds,
+                                    notes = notes,
+                                    addToDayIndex = null
+                                )
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_CUSTOM_PROGRAM_EDITOR) {
+                        CustomProgramEditorScreen(
+                            program = customEditorProgram,
+                            selectedDayIndex = customEditorDayIndex,
+                            exercisesLibrary = allExercises,
+                            isSaving = customProgramIsSaving,
+                            onBack = {
+                                viewModel.customPrograms.discardEditor()
+                                navController.popBackStack()
+                            },
+                            onSelectDay = viewModel.customPrograms::selectEditorDay,
+                            onUpdateName = viewModel.customPrograms::updateEditorName,
+                            onUpdateDescription = viewModel.customPrograms::updateEditorDescription,
+                            onUpdateDayTitle = viewModel.customPrograms::updateDayTitle,
+                            onToggleDayRest = viewModel.customPrograms::toggleDayRest,
+                            onAddExercisesToDay = viewModel.customPrograms::addExercisesToDay,
+                            onUpdateDayExercise = viewModel.customPrograms::updateDayExercise,
+                            onRemoveDayExercise = viewModel.customPrograms::removeDayExercise,
+                            onReorderDayExercises = viewModel.customPrograms::reorderDayExercises,
+                            onToggleSupersetWithNext = viewModel.customPrograms::toggleSupersetWithNext,
+                            onCopyExerciseToDay = viewModel.customPrograms::copyExerciseToDay,
+                            onCopyAllExercisesToDay = viewModel.customPrograms::copyAllExercisesToDay,
+                            onCreateCustomExerciseAndAdd = { name, primary, secondary, equipment, description, sets, targetReps, restSeconds, notes, addToDay ->
+                                viewModel.customPrograms.createAndOptionallyAddCustomExercise(
+                                    name = name,
+                                    muscleGroup = primary,
+                                    secondaryMuscleGroups = secondary,
+                                    equipment = equipment,
+                                    description = description,
+                                    defaultSets = sets,
+                                    targetReps = targetReps,
+                                    restSeconds = restSeconds,
+                                    notes = notes,
+                                    addToDayIndex = addToDay
+                                )
+                            },
+                            onSaveProgram = {
+                                viewModel.customPrograms.saveEditorProgram {
+                                    navController.popBackStack()
+                                }
+                            }
+                        )
+                    }
+
+                    composable(ROUTE_AI_ASSISTANT) {
+                        AppAssistantScreen(
+                            conversationsState = assistantConversationsState,
+                            messagesState = assistantMessagesState,
+                            activeConversationId = assistantActiveConvId,
+                            lastContextRoute = assistantContextRoute,
+                            shareStatsEnabled = assistantShareStats,
+                            voiceLanguageTag = assistantVoiceLang,
+                            isSending = assistantIsSending,
+                            errorMessage = assistantError,
+                            onSendMessage = viewModel.assistant::sendMessage,
+                            onStartNewConversation = viewModel.assistant::startNewConversation,
+                            onSelectConversation = viewModel.assistant::selectConversation,
+                            onDeleteConversation = viewModel.assistant::deleteConversation,
+                            onToggleShareStats = viewModel.assistant::toggleShareStats,
+                            onToggleVoiceLanguage = viewModel.assistant::toggleVoiceLanguage,
+                            onClearError = viewModel.assistant::clearError,
+                            onRetry = viewModel.assistant::retryLastPrompt,
+                            onNavigateRoute = { targetRoute ->
+                                if (targetRoute in setOf(ROUTE_SMART_PROGRAM, ROUTE_MUSCLE_FREQUENCY, ROUTE_AI_MEAL_ANALYSIS, ROUTE_ACHIEVEMENTS, ROUTE_WORKOUT_CREATE)) {
+                                    navController.navigate(targetRoute) { launchSingleTop = true }
+                                } else {
+                                    navigateTo(targetRoute)
+                                }
+                            },
+                            onConfirmAction = viewModel.assistant::confirmAction,
+                            onDismissAction = viewModel.assistant::dismissAction,
+                            onOpenExerciseBuilderFromAction = { msg, action ->
+                                viewModel.assistant.confirmAction(msg, action)
+                                assistantExercisePrefill = try {
+                                    org.json.JSONObject(action.payloadJson)
+                                } catch (_: Exception) {
+                                    org.json.JSONObject()
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
     }
 
-    if (latestAchievements.isNotEmpty()) {
+    assistantExercisePrefill?.let { pre ->
+        CustomExerciseBuilderDialog(
+            initialPrimaryMuscle = MuscleGroup.fromKey(pre.optString("muscleGroup")),
+            initialName = pre.optString("name"),
+            initialEquipment = pre.optString("equipment", "Dumbbell"),
+            initialSets = pre.optInt("sets", 3),
+            initialTargetReps = pre.optString("targetReps", "8-12"),
+            initialRestSeconds = pre.optInt("restSeconds", 90),
+            initialNotes = pre.optString("notes"),
+            isSaving = customProgramIsSaving,
+            onCreate = { name, primary, secondary, equipment, description, sets, targetReps, restSeconds, notes ->
+                viewModel.customPrograms.createAndOptionallyAddCustomExercise(
+                    name = name,
+                    muscleGroup = primary,
+                    secondaryMuscleGroups = secondary,
+                    equipment = equipment,
+                    description = description,
+                    defaultSets = sets,
+                    targetReps = targetReps,
+                    restSeconds = restSeconds,
+                    notes = notes,
+                    addToDayIndex = null,
+                    onDone = { assistantExercisePrefill = null }
+                )
+            },
+            onDismiss = { assistantExercisePrefill = null }
+        )
+    }
+
+    if (latestAchievements.isNotEmpty() && pendingBadgeCelebrations.isEmpty()) {
         NewPrAchievementsDialog(
             achievements = latestAchievements,
             preferredUnit = preferredUnit,
@@ -544,6 +1110,17 @@ private fun AuthenticatedGymShell(
             }
         )
     }
+
+    BadgeUnlockCelebrationOverlay(
+        unlockedItems = pendingBadgeCelebrations,
+        onViewCollection = {
+            viewModel.achievements.dismissCelebration()
+            navController.navigate(ROUTE_ACHIEVEMENTS) {
+                launchSingleTop = true
+            }
+        },
+        onDismiss = viewModel.achievements::dismissCelebration
+    )
 }
 
 @Composable

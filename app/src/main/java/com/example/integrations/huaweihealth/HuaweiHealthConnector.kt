@@ -16,6 +16,7 @@ interface HuaweiHealthConnector {
     suspend fun requestAuthorization(scopes: Set<HuaweiHealthDataScope>): HuaweiSyncResult
     suspend fun syncWorkouts(sessions: List<WorkoutSession>): HuaweiSyncResult
     suspend fun syncDailyActivity(): HuaweiSyncResult
+    suspend fun fetchSleepRecords(days: Int = 7): HuaweiSyncResult
     suspend fun disconnect(): HuaweiSyncResult
 }
 
@@ -58,6 +59,11 @@ class UnconfiguredHuaweiHealthConnector : HuaweiHealthConnector {
     override suspend fun syncDailyActivity(): HuaweiSyncResult =
         HuaweiSyncResult.SdkUnavailable(
             messageTr = "Günlük aktivite verisi alınamadı: Health Service Kit bağdaştırıcısı henüz yapılandırılmadı."
+        )
+
+    override suspend fun fetchSleepRecords(days: Int): HuaweiSyncResult =
+        HuaweiSyncResult.ApprovalRequired(
+            messageTr = "Uyku verileri alınamadı: Huawei Health Kit uyku izni ve geliştirici onayı henüz etkin değil. Sahte uyku verisi oluşturulmadı; manuel giriş kullanabilirsiniz."
         )
 
     override suspend fun disconnect(): HuaweiSyncResult =

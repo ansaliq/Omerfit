@@ -249,6 +249,55 @@ class GymRepository(
         }
     }
 
+    suspend fun updateTrainingProfile(
+        userId: String,
+        age: Int?,
+        heightCm: Double?,
+        weightKg: Double?,
+        experienceLevel: String,
+        availableDaysPerWeek: Int,
+        workoutDurationMinutes: Int,
+        trainingGoals: List<String>,
+        availableEquipment: List<String>,
+        injuriesNotes: String
+    ): Result<Unit> {
+        val path = "users/$userId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Oturum değişti." }
+            val safeAge = age?.coerceIn(13, 100)?.toLong()
+            val safeHeight = heightCm?.coerceIn(100.0, 250.0)
+            val safeWeight = weightKg?.coerceIn(25.0, 300.0)
+            val safeExp = experienceLevel.takeIf { it in setOf("", "BEGINNER", "INTERMEDIATE", "ADVANCED") } ?: ""
+            val safeDays = availableDaysPerWeek.coerceIn(1, 7).toLong()
+            val safeDuration = workoutDurationMinutes.coerceIn(20, 180).toLong()
+            val safeGoals = trainingGoals.distinct().take(6)
+            val safeEquip = availableEquipment.distinct().take(10)
+            val safeInjuries = injuriesNotes.trim().take(500)
+
+            val updates = hashMapOf<String, Any?>(
+                "age" to safeAge,
+                "heightCm" to safeHeight,
+                "weightKg" to safeWeight,
+                "experienceLevel" to safeExp,
+                "availableDaysPerWeek" to safeDays,
+                "workoutDurationMinutes" to safeDuration,
+                "weeklyGoalDays" to safeDays,
+                "trainingGoals" to safeGoals,
+                "availableEquipment" to safeEquip,
+                "injuriesNotes" to safeInjuries,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            userDoc(uid).update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
+            Result.failure(e)
+        }
+    }
+
     // --- Resumable Active Workout Draft (Auto-Save) ---
 
     suspend fun loadActiveWorkoutDraft(userId: String): Result<ActiveWorkoutDraft?> {
@@ -758,8 +807,13 @@ class GymRepository(
         name: String,
         muscleGroup: MuscleGroup,
         equipment: String,
-        description: String
-    ): Result<Unit> {
+        description: String,
+        secondaryMuscleGroups: List<MuscleGroup> = emptyList(),
+        defaultSets: Int = 3,
+        targetReps: String = "8-12",
+        restSeconds: Int = 90,
+        notes: String = ""
+    ): Result<String> {
         val path = "users/$userId/custom_exercises"
         return try {
             val uid = requireUserId()
@@ -767,22 +821,79 @@ class GymRepository(
             val trimmedName = name.trim().take(80)
             require(trimmedName.isNotEmpty()) { "Egzersiz adı boş olamaz." }
             val docRef = userDoc(uid).collection("custom_exercises").document()
+            val safeSecondary = secondaryMuscleGroups
+                .filter { it != muscleGroup }
+                .distinct()
+                .take(6)
+                .map { it.name }
             val payload = mapOf<String, Any?>(
                 "userId" to uid,
                 "name" to trimmedName,
                 "muscleGroup" to muscleGroup.name,
+                "secondaryMuscleGroups" to safeSecondary.takeIf { it.isNotEmpty() },
                 "equipment" to equipment.trim().take(60).takeIf { it.isNotEmpty() },
                 "description" to description.trim().take(500).takeIf { it.isNotEmpty() },
+                "defaultSets" to defaultSets.coerceIn(1, 20).toLong(),
+                "targetReps" to targetReps.trim().take(32).ifBlank { "8-12" },
+                "restSeconds" to restSeconds.coerceIn(10, 600).toLong(),
+                "notes" to notes.trim().take(400).takeIf { it.isNotEmpty() },
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             ).filterValues { it != null }
             @Suppress("UNCHECKED_CAST")
             docRef.set(payload as Map<String, Any>).await()
-            Result.success(Unit)
+            Result.success(docRef.id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateCustomExercise(
+        userId: String,
+        exerciseId: String,
+        name: String,
+        muscleGroup: MuscleGroup,
+        equipment: String,
+        description: String,
+        secondaryMuscleGroups: List<MuscleGroup>,
+        defaultSets: Int,
+        targetReps: String,
+        restSeconds: Int,
+        notes: String
+    ): Result<Unit> {
+        val path = "users/$userId/custom_exercises/$exerciseId"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId) { "Oturum değişti." }
+            require(exerciseId.isNotBlank()) { "Geçersiz egzersiz kimliği." }
+            val trimmedName = name.trim().take(80)
+            require(trimmedName.isNotEmpty()) { "Egzersiz adı boş olamaz." }
+            val safeSecondary = secondaryMuscleGroups
+                .filter { it != muscleGroup }
+                .distinct()
+                .take(6)
+                .map { it.name }
+            val updates = hashMapOf<String, Any?>(
+                "name" to trimmedName,
+                "muscleGroup" to muscleGroup.name,
+                "secondaryMuscleGroups" to safeSecondary,
+                "equipment" to equipment.trim().take(60),
+                "description" to description.trim().take(500),
+                "defaultSets" to defaultSets.coerceIn(1, 20).toLong(),
+                "targetReps" to targetReps.trim().take(32).ifBlank { "8-12" },
+                "restSeconds" to restSeconds.coerceIn(10, 600).toLong(),
+                "notes" to notes.trim().take(400),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            userDoc(uid).collection("custom_exercises").document(exerciseId).update(updates).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, path)
             Result.failure(e)
         }
     }

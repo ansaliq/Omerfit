@@ -97,6 +97,8 @@ import com.example.ui.components.GymLoadingState
 import com.example.ui.components.MuscleTagChip
 import com.example.ui.components.RestTimerBanner
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.VoiceSettingsBottomSheet
+import com.example.ui.components.VoiceWorkoutControlBar
 import com.example.ui.theme.GymBlack
 import com.example.ui.theme.GymRed
 import com.example.ui.theme.GymSuccess
@@ -106,6 +108,8 @@ import com.example.ui.theme.GymSurfaceLow
 import com.example.ui.theme.GymWarning
 import com.example.ui.theme.JetBrainsMonoFamily
 import com.example.ui.viewmodel.RestTimerState
+import com.example.voice.VoiceAssistantSettings
+import com.example.voice.VoiceRuntimeStatus
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,11 +138,21 @@ fun WorkoutScreen(
     onStopRest: () -> Unit,
     onSaveWorkout: () -> Unit,
     onDiscardWorkout: () -> Unit,
+    voiceSettings: VoiceAssistantSettings = VoiceAssistantSettings(),
+    voiceStatus: VoiceRuntimeStatus = VoiceRuntimeStatus(),
+    onVoiceStart: () -> Unit = {},
+    onVoicePause: () -> Unit = {},
+    onVoiceResume: () -> Unit = {},
+    onVoiceStop: () -> Unit = {},
+    onVoiceToggleSilent: () -> Unit = {},
+    onVoiceUpdateSettings: ((VoiceAssistantSettings) -> VoiceAssistantSettings) -> Unit = {},
+    onVoicePreview: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var showExercisePicker by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
+    var showVoiceSettings by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -294,6 +308,20 @@ fun WorkoutScreen(
                         }
                     }
 
+                    // Voice Workout Assistant Control Bar
+                    item {
+                        VoiceWorkoutControlBar(
+                            settings = voiceSettings,
+                            status = voiceStatus,
+                            onStart = onVoiceStart,
+                            onPause = onVoicePause,
+                            onResume = onVoiceResume,
+                            onStop = onVoiceStop,
+                            onToggleSilent = onVoiceToggleSilent,
+                            onOpenSettings = { showVoiceSettings = true }
+                        )
+                    }
+
                     // Exercise List
                     if (activeWorkout.exercises.isEmpty()) {
                         item {
@@ -410,6 +438,20 @@ fun WorkoutScreen(
                 showExercisePicker = false
             },
             onDismiss = { showExercisePicker = false }
+        )
+    }
+
+    if (showVoiceSettings) {
+        VoiceSettingsBottomSheet(
+            settings = voiceSettings,
+            status = voiceStatus,
+            onUpdateSettings = onVoiceUpdateSettings,
+            onStart = onVoiceStart,
+            onPause = onVoicePause,
+            onResume = onVoiceResume,
+            onStop = onVoiceStop,
+            onPreview = onVoicePreview,
+            onDismiss = { showVoiceSettings = false }
         )
     }
 
